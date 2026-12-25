@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>猜兽人 · Guess Anthro</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(160deg, #1d2b26 0%, #2e4a3e 55%, #3d5c4b 100%);
+    color: #f2f0e6; min-height: 100vh; padding: 24px 16px 48px;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 34px; letter-spacing: 2px; text-align: center; }
+  .sub { text-align: center; color: #c9d6c5; margin: 10px 0 22px; line-height: 1.6; font-size: 15px; }
+  .card {
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16);
+    border-radius: 18px; padding: 20px; margin-bottom: 16px;
+    backdrop-filter: blur(6px);
+  }
+  .status { display: flex; justify-content: space-between; align-items: center; font-size: 16px; }
+  .status b { font-size: 22px; color: #ffd98a; }
+  .log { margin-top: 14px; min-height: 24px; line-height: 1.9; font-size: 15px; color: #e8ecd9; }
+  .log .yes { color: #9fe8a8; } .log .no { color: #f0a8a8; }
+  h2 { font-size: 17px; margin-bottom: 12px; color: #ffd98a; letter-spacing: 1px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 10px; }
+  button {
+    font: inherit; cursor: pointer; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,.35);
+    background: rgba(255,255,255,.1); color: #f2f0e6;
+    padding: 9px 16px; font-size: 15px; transition: all .15s;
+  }
+  button:hover:not(:disabled) { background: rgba(255,217,138,.25); transform: translateY(-1px); }
+  button:disabled { opacity: .35; cursor: default; text-decoration: line-through; }
+  .cand { border-radius: 14px; padding: 12px 10px; width: calc(25% - 8px); text-align: center; font-size: 15px; }
+  .cand .emo { display: block; font-size: 34px; margin-bottom: 4px; }
+  @media (max-width: 520px) { .cand { width: calc(33.333% - 7px); } }
+  .result { text-align: center; font-size: 20px; line-height: 1.7; display: none; }
+  .result .big { font-size: 64px; display: block; }
+  #restart {
+    display: block; margin: 6px auto 0; background: #ffd98a; color: #24352c;
+    border: none; font-weight: 700; padding: 12px 34px; font-size: 16px;
+  }
+  footer { text-align: center; color: #9db3a2; font-size: 13px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🐾 猜兽人</h1>
+  <p class="sub">我心里想好了一个兽人角色。<br>你有 10 次机会：点问题问我，或者直接点下面的角色猜。猜错也扣一次。</p>
+
+  <div class="card">
+    <div class="status"><span>剩余机会</span><b id="left">10</b></div>
+    <div class="log" id="log">开始问吧，第一问想问什么？</div>
+  </div>
+
+  <div class="card" id="qcard">
+    <h2>问问题</h2>
+    <div class="grid" id="questions"></div>
+  </div>
+
+  <div class="card" id="ccard">
+    <h2>直接猜他是谁</h2>
+    <div class="grid" id="candidates"></div>
+  </div>
+
+  <div class="card result" id="result"></div>
+  <button id="restart">再来一局</button>
+  <footer>Guess Anthro · damion00.github.io/guess-anthro</footer>
+</div>
+
+<script>
+const QUESTIONS = [
+  ["mammal",  "是哺乳动物吗？"],
+  ["water",   "跟水有关吗？"],
+  ["canine",  "是犬科吗？"],
+  ["feline",  "是猫科吗？"],
+  ["big",     "体型偏大、壮实吗？"],
+  ["pointed", "是立起来的尖耳吗？"],
+  ["nocturnal","是夜行性的吗？"],
+  ["cold",    "喜欢寒冷 / 雪地吗？"],
+  ["social",  "群居、爱凑热闹吗？"],
+  ["longTail","有长尾巴吗？"],
+  ["stripes", "身上有条纹或斑纹吗？"],
+  ["climb",   "擅长爬树吗？"],
+  ["swim",    "会游泳吗？"],
+];
+const CHARS = [
+  { name:"熊猫笹吉", emo:"🐼", a:{mammal:1,big:1,stripes:1,climb:1} },
+  { name:"水獭阿啵", emo:"🦦", a:{mammal:1,water:1,social:1,longTail:1,swim:1} },
+  { name:"狼",       emo:"🐺", a:{mammal:1,canine:1,big:1,pointed:1,social:1,longTail:1} },
+  { name:"柴犬",     emo:"🐕", a:{mammal:1,canine:1,pointed:1,social:1,longTail:1} },
+  { name:"猫",       emo:"🐱", a:{mammal:1,feline:1,pointed:1,nocturnal:1,longTail:1,climb:1} },
+  { name:"老虎",     emo:"🐯", a:{mammal:1,feline:1,big:1,nocturnal:1,longTail:1,stripes:1,swim:1} },
+  { name:"狐狸",     emo:"🦊", a:{mammal:1,canine:1,pointed:1,nocturnal:1,longTail:1} },
+  { name:"兔子",     emo:"🐰", a:{mammal:1,social:1} },
+  { name:"棕熊",     emo:"🐻", a:{mammal:1,big:1,cold:1,climb:1,swim:1} },
+  { name:"北极熊",   emo:"🐻‍❄️", a:{mammal:1,water:1,big:1,cold:1,swim:1} },
+  { name:"浣熊",     emo:"🦝", a:{mammal:1,pointed:1,nocturnal:1,longTail:1,stripes:1,climb:1} },
+  { name:"鹿",       emo:"🦌", a:{mammal:1,big:1,pointed:1,social:1} },
+  { name:"猴子",     emo:"🐵", a:{mammal:1,social:1,longTail:1,climb:1} },
+  { name:"企鹅",     emo:"🐧", a:{water:1,cold:1,social:1,swim:1} },
+];
+let secret, left, over;
+const $ = id => document.getElementById(id);
+
+function start() {
+  secret = CHARS[Math.floor(Math.random() * CHARS.length)];
+  left = 10; over = false;
+  $("left").textContent = left;
+  $("log").innerHTML = "开始问吧，第一问想问什么？";
+  $("result").style.display = "none";
+  $("qcard").style.display = ""; $("ccard").style.display = "";
+  const q = $("questions"); q.innerHTML = "";
+  QUESTIONS.forEach(([key, text]) => {
+    const b = document.createElement("button");
+    b.textContent = text;
+    b.onclick = () => ask(key, text, b);
+    q.appendChild(b);
+  });
+  const c = $("candidates"); c.innerHTML = "";
+  CHARS.forEach(ch => {
+    const b = document.createElement("button");
+    b.className = "cand";
+    b.innerHTML = '<span class="emo">' + ch.emo + "</span>" + ch.name;
+    b.onclick = () => guess(ch, b);
+    c.appendChild(b);
+  });
+}
+function spend() { left--; $("left").textContent = left; }
+function log(html) {
+  if ($("log").textContent.startsWith("开始问吧")) $("log").innerHTML = "";
+  $("log").innerHTML += html + "<br>";
+}
+function ask(key, text, btn) {
+  if (over) return;
+  btn.disabled = true; spend();
+  const yes = !!secret.a[key];
+  log("问：" + text + ' → <span class="' + (yes ? "yes" : "no") + '">' + (yes ? "是" : "不是") + "</span>");
+  if (left <= 0) finish(false);
+}
+function guess(ch, btn) {
+  if (over) return;
+  spend();
+  if (ch === secret) { finish(true); return; }
+  btn.disabled = true;
+  log("猜：" + ch.name + ' → <span class="no">不是他</span>');
+  if (left <= 0) finish(false);
+}
+function finish(won) {
+  over = true;
+  $("qcard").style.display = "none"; $("ccard").style.display = "none";
+  const used = 10 - left;
+  $("result").innerHTML =
+    '<span class="big">' + secret.emo + "</span>" +
+    (won ? "猜中了！就是 <b>" + secret.name + "</b>，用了 " + used + " 次机会 🎉"
+         : "机会用完了，他是 <b>" + secret.name + "</b>，下局再来！");
+  $("result").style.display = "block";
+}
+$("restart").onclick = start;
+start();
+</script>
+</body>
+</html>
