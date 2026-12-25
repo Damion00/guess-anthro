@@ -19,6 +19,7 @@
     border-radius: 18px; padding: 20px; margin-bottom: 16px;
     backdrop-filter: blur(6px);
   }
+  .sticky { position: sticky; top: 10px; z-index: 5; background: rgba(29,43,38,.92); }
   .status { display: flex; justify-content: space-between; align-items: center; font-size: 16px; }
   .status b { font-size: 22px; color: #ffd98a; }
   .log { margin-top: 14px; min-height: 24px; line-height: 1.9; font-size: 15px; color: #e8ecd9; }
@@ -29,10 +30,12 @@
     font: inherit; cursor: pointer; border-radius: 999px;
     border: 1px solid rgba(255,255,255,.35);
     background: rgba(255,255,255,.1); color: #f2f0e6;
-    padding: 9px 16px; font-size: 15px; transition: all .15s;
+    padding: 9px 16px; font-size: 15px; min-height: 44px; transition: all .15s;
   }
   button:hover:not(:disabled) { background: rgba(255,217,138,.25); transform: translateY(-1px); }
-  button:disabled { opacity: .35; cursor: default; text-decoration: line-through; }
+  button:disabled { opacity: .45; cursor: default; text-decoration: line-through; }
+  button.ans-yes:disabled { opacity: 1; text-decoration: none; background: rgba(120,220,140,.28); border-color: #9fe8a8; }
+  button.ans-no:disabled { opacity: .75; text-decoration: none; background: rgba(240,140,140,.18); border-color: #f0a8a8; }
   .cand { border-radius: 14px; padding: 12px 10px; width: calc(25% - 8px); text-align: center; font-size: 15px; }
   .cand .emo { display: block; font-size: 34px; margin-bottom: 4px; }
   @media (max-width: 520px) { .cand { width: calc(33.333% - 7px); } }
@@ -48,9 +51,9 @@
 <body>
 <div class="wrap">
   <h1>🐾 猜兽人</h1>
-  <p class="sub">我心里想好了一个兽人角色。<br>你有 10 次机会：点问题问我，或者直接点下面的角色猜。猜错也扣一次。</p>
+  <p class="sub">我心里想好了一个兽人角色。<br>你有 10 次机会：问问题和猜角色各占 1 次，猜错也扣一次。</p>
 
-  <div class="card">
+  <div class="card sticky">
     <div class="status"><span>剩余机会</span><b id="left">10</b></div>
     <div class="log" id="log">开始问吧，第一问想问什么？</div>
   </div>
@@ -84,10 +87,10 @@ const QUESTIONS = [
   ["longTail","有长尾巴吗？"],
   ["stripes", "身上有条纹或斑纹吗？"],
   ["climb",   "擅长爬树吗？"],
-  ["swim",    "会游泳吗？"],
+  ["swim",    "水性很好、爱下水吗？"],
 ];
 const CHARS = [
-  { name:"熊猫笹吉", emo:"🐼", a:{mammal:1,big:1,stripes:1,climb:1} },
+  { name:"熊猫笹吉", emo:"🐼", a:{mammal:1,big:1,climb:1} },
   { name:"水獭阿啵", emo:"🦦", a:{mammal:1,water:1,social:1,longTail:1,swim:1} },
   { name:"狼",       emo:"🐺", a:{mammal:1,canine:1,big:1,pointed:1,social:1,longTail:1} },
   { name:"柴犬",     emo:"🐕", a:{mammal:1,canine:1,pointed:1,social:1,longTail:1} },
@@ -95,7 +98,7 @@ const CHARS = [
   { name:"老虎",     emo:"🐯", a:{mammal:1,feline:1,big:1,nocturnal:1,longTail:1,stripes:1,swim:1} },
   { name:"狐狸",     emo:"🦊", a:{mammal:1,canine:1,pointed:1,nocturnal:1,longTail:1} },
   { name:"兔子",     emo:"🐰", a:{mammal:1,social:1} },
-  { name:"棕熊",     emo:"🐻", a:{mammal:1,big:1,cold:1,climb:1,swim:1} },
+  { name:"棕熊",     emo:"🐻", a:{mammal:1,big:1,cold:1,swim:1} },
   { name:"北极熊",   emo:"🐻‍❄️", a:{mammal:1,water:1,big:1,cold:1,swim:1} },
   { name:"浣熊",     emo:"🦝", a:{mammal:1,pointed:1,nocturnal:1,longTail:1,stripes:1,climb:1} },
   { name:"鹿",       emo:"🦌", a:{mammal:1,big:1,pointed:1,social:1} },
@@ -137,6 +140,8 @@ function ask(key, text, btn) {
   if (over) return;
   btn.disabled = true; spend();
   const yes = !!secret.a[key];
+  btn.classList.add(yes ? "ans-yes" : "ans-no");
+  btn.textContent = text.replace(/？$/, "") + (yes ? " ✓ 是" : " ✗ 不是");
   log("问：" + text + ' → <span class="' + (yes ? "yes" : "no") + '">' + (yes ? "是" : "不是") + "</span>");
   if (left <= 0) finish(false);
 }
